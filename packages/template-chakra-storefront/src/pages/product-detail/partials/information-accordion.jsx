@@ -1,0 +1,114 @@
+/*
+ * Copyright (c) 2025, Salesforce, Inc.
+ * All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
+ * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ */
+
+import React, {useMemo} from 'react'
+import PropTypes from 'prop-types'
+import {Accordion, Box, Span, Stack} from '@chakra-ui/react'
+import {useIntl} from 'react-intl'
+
+const InformationAccordion = ({product}) => {
+    const intl = useIntl()
+    const {formatMessage} = intl
+
+    const messages = useMemo(
+        () => ({
+            productDetail: formatMessage({
+                id: 'product_detail.accordion.button.product_detail',
+                defaultMessage: 'Product Detail'
+            }),
+            sizeFit: formatMessage({
+                id: 'product_detail.accordion.button.size_fit',
+                defaultMessage: 'Size & Fit'
+            }),
+            reviews: formatMessage({
+                id: 'product_detail.accordion.button.reviews',
+                defaultMessage: 'Reviews'
+            }),
+            questions: formatMessage({
+                id: 'product_detail.accordion.button.questions',
+                defaultMessage: 'Questions'
+            }),
+            comingSoon: formatMessage({
+                id: 'product_detail.accordion.message.coming_soon',
+                defaultMessage: 'Coming Soon'
+            })
+        }),
+        [intl]
+    )
+
+    return (
+        <Stack direction="row" gap={[0, 0, 0, 16]}>
+            <Accordion.Root collapsible multiple maxWidth={'896px'} flex={[1, 1, 1, 5]}>
+                {/* Details */}
+                <Accordion.Item key="details" value="details">
+                    <Accordion.ItemTrigger height="64px">
+                        <Span flex="1" textAlign="left" fontWeight="bold" fontSize="lg">
+                            {messages.productDetail}
+                        </Span>
+                        <Accordion.ItemIndicator />
+                    </Accordion.ItemTrigger>
+                    <Accordion.ItemContent>
+                        <Accordion.ItemBody>
+                            <div
+                                dangerouslySetInnerHTML={{
+                                    __html: product?.longDescription
+                                }}
+                            />
+                        </Accordion.ItemBody>
+                    </Accordion.ItemContent>
+                </Accordion.Item>
+
+                {/* Size & Fit */}
+                <Accordion.Item key="size&fit" value="size&fit">
+                    <Accordion.ItemTrigger height="64px">
+                        <Span flex="1" textAlign="left" fontWeight="bold" fontSize="lg">
+                            {messages.sizeFit}
+                        </Span>
+                        <Accordion.ItemIndicator />
+                    </Accordion.ItemTrigger>
+                    <Accordion.ItemContent>
+                        <Accordion.ItemBody>{messages.comingSoon}</Accordion.ItemBody>
+                    </Accordion.ItemContent>
+                </Accordion.Item>
+
+                {/* Reviews */}
+                <Accordion.Item key="reviews" value="reviews">
+                    <Accordion.ItemTrigger height="64px">
+                        <Span flex="1" textAlign="left" fontWeight="bold" fontSize="lg">
+                            {messages.reviews}
+                        </Span>
+                        <Accordion.ItemIndicator />
+                    </Accordion.ItemTrigger>
+                    <Accordion.ItemContent>
+                        <Accordion.ItemBody>{messages.comingSoon}</Accordion.ItemBody>
+                    </Accordion.ItemContent>
+                </Accordion.Item>
+
+                {/* Questions */}
+                <Accordion.Item key="questions" value="questions">
+                    <Accordion.ItemTrigger height="64px">
+                        <Span flex="1" textAlign="left" fontWeight="bold" fontSize="lg">
+                            {messages.questions}
+                        </Span>
+                        <Accordion.ItemIndicator />
+                    </Accordion.ItemTrigger>
+                    <Accordion.ItemContent>
+                        <Accordion.ItemBody>{messages.comingSoon}</Accordion.ItemBody>
+                    </Accordion.ItemContent>
+                </Accordion.Item>
+            </Accordion.Root>
+
+            <Box display={['none', 'none', 'none', 'block']} flex={4}></Box>
+        </Stack>
+    )
+}
+
+InformationAccordion.propTypes = {
+    product: PropTypes.object
+}
+
+export default InformationAccordion

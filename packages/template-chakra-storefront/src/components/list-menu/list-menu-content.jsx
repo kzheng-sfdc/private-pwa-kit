@@ -1,0 +1,85 @@
+/*
+ * Copyright (c) 2023, salesforce.com, inc.
+ * All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
+ * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ */
+
+import React from 'react'
+import PropTypes from 'prop-types'
+import {useIntl} from 'react-intl'
+
+import {Container, SimpleGrid, useSlotRecipe} from '@chakra-ui/react'
+
+import LinksList from '../../components/links-list'
+
+import {categoryUrlBuilder} from '../../utils/url'
+
+const ListMenuContent = ({maxColumns, item, itemsKey, onClose}) => {
+    const recipe = useSlotRecipe({key: 'listMenu'})
+    const styles = recipe()
+    const {locale} = useIntl()
+    const items = item?.[itemsKey] || []
+
+    return (
+        <Container css={styles.popoverContainer}>
+            <SimpleGrid
+                spacing={8}
+                justifyContent={'left'}
+                gridTemplateColumns={`repeat(${
+                    items.length > maxColumns ? maxColumns : items.length
+                }, minmax(0, 21%))`}
+                marginInlineStart={{lg: '68px', xl: '96px'}}
+            >
+                {items.map((item) => {
+                    const {id, name} = item
+                    const items = item[itemsKey]
+
+                    const heading = {
+                        href: categoryUrlBuilder(item, locale),
+                        text: name,
+                        styles: {
+                            fontSize: 'md',
+                            marginBottom: 2
+                        }
+                    }
+
+                    const links = items
+                        ? items.map((item) => {
+                              const {name} = item
+                              return {
+                                  href: categoryUrlBuilder(item, locale),
+                                  text: name,
+                                  styles: {
+                                      fontSize: 'md',
+                                      paddingTop: 3,
+                                      paddingBottom: 3
+                                  }
+                              }
+                          })
+                        : []
+
+                    return (
+                        <LinksList
+                            key={id}
+                            heading={heading}
+                            links={links}
+                            color={'gray.900'}
+                            onLinkClick={onClose}
+                        />
+                    )
+                })}
+            </SimpleGrid>
+        </Container>
+    )
+}
+
+ListMenuContent.propTypes = {
+    item: PropTypes.object,
+    itemsKey: PropTypes.string,
+    maxColumns: PropTypes.number,
+    onClose: PropTypes.func,
+    initialFocusRef: PropTypes.object
+}
+
+export {ListMenuContent}

@@ -1,0 +1,8 @@
+# Ignore all node_modules directories
+node_modules
+**/node_modules/
+**/local-npm-repo
+**/packages/template-chakra-storefront/coverage
+**/packages/pwa-kit-create-app/coverage/
+
+

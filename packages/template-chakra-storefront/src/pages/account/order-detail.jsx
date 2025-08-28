@@ -1,0 +1,433 @@
+/*
+ * Copyright (c) 2023, salesforce.com, inc.
+ * All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
+ * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/BSD-3-Clause
+ */
+
+import React, {useEffect, useRef, useMemo} from 'react'
+import {useIntl} from 'react-intl'
+import {useHistory, useRouteMatch} from 'react-router-dom'
+import {
+    Badge,
+    Box,
+    Button,
+    Flex,
+    Grid,
+    Heading,
+    Separator,
+    Skeleton,
+    SimpleGrid,
+    Stack,
+    Text
+} from '@chakra-ui/react'
+import {getCreditCardIcon} from '../../utils/cc-utils'
+import {useOrder, useProducts} from '@salesforce/commerce-sdk-react'
+import Link from '../../components/link'
+import {ChevronLeftIcon} from '../../components/icons'
+import OrderSummary from '../../components/order-summary'
+import ItemVariantProvider from '../../components/item-variant'
+import CartItemVariantImage from '../../components/item-variant/item-image'
+import CartItemVariantName from '../../components/item-variant/item-name'
+import CartItemVariantAttributes from '../../components/item-variant/item-attributes'
+import CartItemVariantPrice from '../../components/item-variant/item-price'
+import PropTypes from 'prop-types'
+const onClient = typeof window !== 'undefined'
+
+const OrderProducts = ({productItems, currency}) => {
+    const orderProductIds = productItems.map((product) => product.productId)
+    const {data: products, isPending} = useProducts(
+        {
+            parameters: {
+                ids: orderProductIds
+            }
+        },
+        {
+            enabled: !!orderProductIds && onClient,
+            select: (result) => {
+                return result?.data?.reduce((result, item) => {
+                    const key = item.id
+                    result[key] = item
+                    return result
+                }, {})
+            }
+        }
+    )
+    const variants = productItems?.map((item) => {
+        const product = products?.[item.productId]
+        return {
+            ...(product ? product : {}),
+            isProductUnavailable: !product,
+            ...item
+        }
+    })
+
+    return (
+        <>
+            {!isPending &&
+                variants?.map((variant, index) => {
+                    return (
+                        <Box
+                            p={['4', '6']}
+                            key={index}
+                            border="1px solid"
+                            borderColor="gray.100"
+                            borderRadius="base"
+                        >
+                            <ItemVariantProvider variant={variant} currency={currency}>
+                                <Flex width="full" alignItems="flex-start">
+                                    <CartItemVariantImage width={['88px', '36']} mr="4" />
+                                    <Stack gap="1" marginTop="-3px" flex="1">
+                                        <CartItemVariantName />
+                                        <Flex
+                                            width="full"
+                                            justifyContent="space-between"
+                                            alignItems="flex-end"
+                                        >
+                                            <CartItemVariantAttributes
+                                                includeQuantity
+                                                currency={currency}
+                                            />
+                                            <CartItemVariantPrice currency={currency} />
+                                        </Flex>
+                                    </Stack>
+                                </Flex>
+                            </ItemVariantProvider>
+                        </Box>
+                    )
+                })}
+        </>
+    )
+}
+
+OrderProducts.propTypes = {
+    productItems: PropTypes.array.isRequired,
+    currency: PropTypes.string
+}
+
+const AccountOrderDetail = () => {
+    const {params} = useRouteMatch()
+    const history = useHistory()
+    const intl = useIntl()
+    const {formatMessage, formatDate} = intl
+
+    const {data: order, isPending: isOrderLoading} = useOrder(
+        {
+            parameters: {orderNo: params.orderNo}
+        },
+        {
+            enabled: onClient && !!params.orderNo
+        }
+    )
+    const isPending = isOrderLoading || !order
+    const shipment = order?.shipments[0]
+    const {shippingAddress, shippingMethod, shippingStatus, trackingNumber} = shipment || {}
+    const paymentCard = order?.paymentInstruments[0]?.paymentCard
+    const CardIcon = getCreditCardIcon(paymentCard?.cardType)
+    const itemCount = order?.productItems.reduce((count, item) => item.quantity + count, 0) || 0
+
+    const messages = useMemo(
+        () => ({
+            backToHistory: formatMessage({
+                defaultMessage: 'Back to Order History',
+                id: 'account_order_detail.link.back_to_history'
+            }),
+            orderDetails: formatMessage({
+                defaultMessage: 'Order Details',
+                id: 'account_order_detail.title.order_details'
+            }),
+            orderedDate: (date) =>
+                formatMessage(
+                    {
+                        defaultMessage: 'Ordered: {date}',
+                        id: 'account_order_detail.label.ordered_date'
+                    },
+                    {date}
+                ),
+            orderNumber: (orderNumber) =>
+                formatMessage(
+                    {
+                        defaultMessage: 'Order Number: {orderNumber}',
+                        id: 'account_order_detail.label.order_number'
+                    },
+                    {orderNumber}
+                ),
+            shippingMethod: formatMessage({
+                defaultMessage: 'Shipping Method',
+                id: 'account_order_detail.heading.shipping_method'
+            }),
+            paymentMethod: formatMessage({
+                defaultMessage: 'Payment Method',
+                id: 'account_order_detail.heading.payment_method'
+            }),
+            shippingAddress: formatMessage({
+                defaultMessage: 'Shipping Address',
+                id: 'account_order_detail.heading.shipping_address'
+            }),
+            billingAddress: formatMessage({
+                defaultMessage: 'Billing Address',
+                id: 'account_order_detail.heading.billing_address'
+            }),
+            trackingNumber: formatMessage({
+                defaultMessage: 'Tracking Number',
+                id: 'account_order_detail.label.tracking_number'
+            }),
+            pending: formatMessage({
+                defaultMessage: 'Pending',
+                id: 'account_order_detail.label.pending_tracking_number'
+            }),
+            itemsCount: (count) =>
+                formatMessage(
+                    {
+                        defaultMessage: '{count} items',
+                        id: 'account_order_detail.heading.num_of_items'
+                    },
+                    {count}
+                ),
+            shippingStatuses: {
+                not_shipped: formatMessage({
+                    defaultMessage: 'Not shipped',
+                    id: 'account_order_detail.shipping_status.not_shipped'
+                }),
+                part_shipped: formatMessage({
+                    defaultMessage: 'Partially shipped',
+                    id: 'account_order_detail.shipping_status.part_shipped'
+                }),
+                shipped: formatMessage({
+                    defaultMessage: 'Shipped',
+                    id: 'account_order_detail.shipping_status.shipped'
+                })
+            }
+        }),
+        [intl]
+    )
+
+    const headingRef = useRef()
+    useEffect(() => {
+        // Focus the 'Order Details' header when the component mounts for accessibility
+        headingRef?.current?.focus()
+    }, [])
+
+    return (
+        <Stack gap="6" data-testid="account-order-details-page">
+            <Stack>
+                <Box>
+                    <Button
+                        asChild
+                        variant="link-blue"
+                        size="sm"
+                        onClick={(e) => {
+                            if (history.action === 'PUSH') {
+                                e.preventDefault()
+                                history.goBack()
+                            }
+                        }}
+                    >
+                        <Link to={'/account/orders'}>
+                            <ChevronLeftIcon boxSize="6" />
+                            {messages.backToHistory}
+                        </Link>
+                    </Button>
+                </Box>
+
+                <Stack gap={['1', '2']}>
+                    <Heading as="h1" fontSize={['lg', '2xl']} tabIndex="0" ref={headingRef}>
+                        {messages.orderDetails}
+                    </Heading>
+
+                    {!isPending ? (
+                        <Stack
+                            direction={['column', 'row']}
+                            alignItems={['flex-start', 'center']}
+                            gap={['0', '3']}
+                            separator={
+                                <Separator
+                                    visibility={{base: 'visible'}}
+                                    orientation="vertical"
+                                    h={['0', '4']}
+                                />
+                            }
+                        >
+                            <Text fontSize={['sm', 'md']}>
+                                {messages.orderedDate(
+                                    formatDate(new Date(order.creationDate), {
+                                        year: 'numeric',
+                                        day: 'numeric',
+                                        month: 'short'
+                                    })
+                                )}
+                            </Text>
+                            <Stack direction="row" alignItems="center">
+                                <Text fontSize={['sm', 'md']}>
+                                    {messages.orderNumber(order.orderNo)}
+                                </Text>
+                                <Badge colorPalette="green" fontWeight="bold">
+                                    {order.status?.toUpperCase()}
+                                </Badge>
+                            </Stack>
+                        </Stack>
+                    ) : (
+                        <Skeleton h="20px" w="192px" />
+                    )}
+                </Stack>
+            </Stack>
+
+            <Box layerStyle="cardBordered">
+                <Grid templateColumns={{base: '1fr', xl: '60% 1fr'}} gap={{base: '6', xl: '2'}}>
+                    <SimpleGrid
+                        columns={{base: '1', sm: '2'}}
+                        columnGap="4"
+                        rowGap="5"
+                        py={{xl: '6'}}
+                    >
+                        {isPending ? (
+                            <>
+                                <Stack>
+                                    <Skeleton h="20px" w="84px" />
+                                    <Skeleton h="20px" w="112px" />
+                                    <Skeleton h="20px" w="56px" />
+                                </Stack>
+                                <Stack>
+                                    <Skeleton h="20px" w="84px" />
+                                    <Skeleton h="20px" w="56px" />
+                                </Stack>
+                                <Stack>
+                                    <Skeleton h="20px" w="112px" />
+                                    <Skeleton h="20px" w="84px" />
+                                    <Skeleton h="20px" w="56px" />
+                                </Stack>
+                                <Stack>
+                                    <Skeleton h="20px" w="60px" />
+                                    <Skeleton h="20px" w="84px" />
+                                    <Skeleton h="20px" w="56px" />
+                                </Stack>
+                            </>
+                        ) : (
+                            <>
+                                <Stack gap="1">
+                                    <Heading as="h2" fontSize="sm" pt="1">
+                                        {messages.shippingMethod}
+                                    </Heading>
+                                    <Box>
+                                        <Text fontSize="sm" textTransform="titlecase">
+                                            {messages.shippingStatuses[shippingStatus]}
+                                        </Text>
+                                        <Text fontSize="sm">{shippingMethod.name}</Text>
+                                        <Text fontSize="sm">
+                                            {messages.trackingNumber}:{' '}
+                                            {trackingNumber || messages.pending}
+                                        </Text>
+                                    </Box>
+                                </Stack>
+                                <Stack gap="1">
+                                    <Heading as="h2" fontSize="sm" pt="1">
+                                        {messages.paymentMethod}
+                                    </Heading>
+                                    <Stack direction="row">
+                                        {CardIcon && (
+                                            <CardIcon layerStyle="ccIcon" aria-hidden="true" />
+                                        )}
+                                        <Box>
+                                            <Text fontSize="sm">{paymentCard?.cardType}</Text>
+                                            <Stack direction="row">
+                                                <Text fontSize="sm">
+                                                    &bull;&bull;&bull;&bull;{' '}
+                                                    {paymentCard?.numberLastDigits}
+                                                </Text>
+                                                <Text fontSize="sm">
+                                                    {paymentCard?.expirationMonth}/
+                                                    {paymentCard?.expirationYear}
+                                                </Text>
+                                            </Stack>
+                                        </Box>
+                                    </Stack>
+                                </Stack>
+                                <Stack gap="1">
+                                    <Heading as="h2" fontSize="sm" pt="1">
+                                        {messages.shippingAddress}
+                                    </Heading>
+                                    <Box>
+                                        <Text fontSize="sm">
+                                            {shippingAddress.firstName} {shippingAddress.lastName}
+                                        </Text>
+                                        <Text fontSize="sm">{shippingAddress.address1}</Text>
+                                        <Text fontSize="sm">
+                                            {shippingAddress.city}, {shippingAddress.stateCode}{' '}
+                                            {shippingAddress.postalCode}
+                                        </Text>
+                                    </Box>
+                                </Stack>
+                                <Stack gap="1">
+                                    <Heading as="h2" fontSize="sm" pt="1">
+                                        {messages.billingAddress}
+                                    </Heading>
+                                    <Box>
+                                        <Text fontSize="sm">
+                                            {order.billingAddress.firstName}{' '}
+                                            {order.billingAddress.lastName}
+                                        </Text>
+                                        <Text fontSize="sm">{order.billingAddress.address1}</Text>
+                                        <Text fontSize="sm">
+                                            {order.billingAddress.city},{' '}
+                                            {order.billingAddress.stateCode}{' '}
+                                            {order.billingAddress.postalCode}
+                                        </Text>
+                                    </Box>
+                                </Stack>
+                            </>
+                        )}
+                    </SimpleGrid>
+                    {!isPending ? (
+                        <Box
+                            py={{base: '6'}}
+                            px={{base: '6', xl: '8'}}
+                            background="gray.50"
+                            borderRadius="base"
+                        >
+                            <OrderSummary basket={order} fontSize="sm" />
+                        </Box>
+                    ) : (
+                        <Skeleton h="full" />
+                    )}
+                </Grid>
+            </Box>
+
+            <Stack gap="4">
+                {!isPending && <Text>{messages.itemsCount(itemCount)}</Text>}
+
+                <Stack gap="4">
+                    {isPending ? (
+                        [1, 2, 3].map((i) => (
+                            <Box
+                                key={i}
+                                p={['4', '6']}
+                                border="1px solid"
+                                borderColor="gray.100"
+                                borderRadius="base"
+                            >
+                                <Flex width="full" align="flex-start">
+                                    <Skeleton boxSize={['88', '36']} mr="4" />
+
+                                    <Stack gap="2">
+                                        <Skeleton h="20px" w="112px" />
+                                        <Skeleton h="20px" w="84px" />
+                                        <Skeleton h="20px" w="140px" />
+                                    </Stack>
+                                </Flex>
+                            </Box>
+                        ))
+                    ) : (
+                        <OrderProducts
+                            productItems={order.productItems}
+                            currency={order.currency}
+                        />
+                    )}
+                </Stack>
+            </Stack>
+        </Stack>
+    )
+}
+
+AccountOrderDetail.getTemplateName = () => 'account-order-history'
+
+export default AccountOrderDetail
